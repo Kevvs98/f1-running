@@ -1,65 +1,136 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useMemo, useState } from "react";
+import { todayISO, parseDurationToSec } from "@/src/lib/date";
+import { RunRow, RunType, Fatigue } from "@/src/domain/run";
+import Dashboard from "@/src/ui/Dashboard";
+import RunForm from "@/src/ui/RunForm";
+import RunList from "@/src/ui/RunList";
+
+async function apiListRuns(): Promise<RunRow[]> {
+  const res = await fetch("/api/runs", { cache: "no-store" });
+  const json = await res.json();
+  if (!json?.ok) throw new Error(json?.error || "Error loading runs");
+  return json.data as RunRow[];
+}
+
+async function apiCreateRun(payload: any): Promise<RunRow> {
+  const res = await fetch("/api/runs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json();
+  if (!json?.ok) throw new Error(json?.error || "Error creating run");
+  return json.data as RunRow;
+}
+
+async function apiDeleteRun(id: string): Promise<void> {
+  const res = await fetch(`/api/runs?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+  const json = await res.json().catch(() => ({ ok: res.ok }));
+  if (!res.ok || json?.ok === false) throw new Error(json?.error || "Error deleting run");
+}
+
+export default function Page() {
+  const [runs, setRuns] = useState<RunRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // form state (mínimo)
+  const [dateISO, setDateISO] = useState(todayISO());
+  const [type, setType] = useState<RunType>("Easy");
+  const [distanceKm, setDistanceKm] = useState("5");
+  const [durationInput, setDurationInput] = useState("30");
+  const [fatigue, setFatigue] = useState<Fatigue>(3);
+  const [notes, setNotes] = useState("");
+
+  useEffect(() => {
+    setLoading(true);
+    apiListRuns()
+      .then(setRuns)
+      .catch((e) => setError(e?.message || "Error"))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const weekTotalDP = useMemo(() => {
+    // mínimo: solo suma últimos 7 días por simplicidad (luego metes startOfWeek)
+    const now = new Date();
+    const cutoff = new Date(now);
+    cutoff.setDate(now.getDate() - 6);
+    const cutoffISO = cutoff.toISOString().slice(0, 10);
+    return runs.filter(r => r.dateISO >= cutoffISO).reduce((a, r) => a + r.dp, 0);
+  }, [runs]);
+
+  async function onCreate() {
+    setError("");
+    const dist = Number(distanceKm);
+    const dur = parseDurationToSec(durationInput);
+
+    if (!Number.isFinite(dist) || dist <= 0) return setError("Distancia inválida");
+    if (!dur) return setError("Duración inválida (usa 30 o 28:15)");
+
+    const payload = {
+      dateISO,
+      type,
+      distanceKm: dist,
+      durationSec: dur,
+      fatigue,
+      notes: notes.trim() || null,
+    };
+
+    try {
+      const created = await apiCreateRun(payload);
+      setRuns(prev => [created, ...prev].sort((a, b) => b.dateISO.localeCompare(a.dateISO)));
+      setNotes("");
+      setDistanceKm("5");
+      setDurationInput("30");
+      setFatigue(3);
+      setType("Easy");
+      setDateISO(todayISO());
+    } catch (e: any) {
+      setError(e?.message || "Error creando run");
+    }
+  }
+
+  async function onDelete(id: string) {
+    if (!confirm("¿Eliminar este entreno?")) return;
+    setError("");
+    try {
+      await apiDeleteRun(id);
+      setRuns(prev => prev.filter(r => r.id !== id));
+    } catch (e: any) {
+      setError(e?.message || "Error eliminando run");
+    }
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div style={{ minHeight: "100vh", background: "#0b0f19", color: "white", padding: 18 }}>
+      <div style={{ maxWidth: 980, margin: "0 auto", display: "grid", gap: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
+          <div style={{ fontSize: 20, fontWeight: 900 }}>F1 Coach MVP (Clean)</div>
+          {loading && <div style={{ opacity: 0.75, fontSize: 13 }}>Cargando…</div>}
+        </div>
+
+        {error && (
+          <div style={{ padding: 12, borderRadius: 12, background: "rgba(244,63,94,0.15)", border: "1px solid rgba(244,63,94,0.25)" }}>
+            {error}
+          </div>
+        )}
+
+        <Dashboard runs={runs} weekTotalDP={weekTotalDP} />
+
+        <RunForm
+          dateISO={dateISO} setDateISO={setDateISO}
+          type={type} setType={setType}
+          distanceKm={distanceKm} setDistanceKm={setDistanceKm}
+          durationInput={durationInput} setDurationInput={setDurationInput}
+          fatigue={fatigue} setFatigue={setFatigue}
+          notes={notes} setNotes={setNotes}
+          onCreate={onCreate}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+
+        <RunList runs={runs} onDelete={onDelete} />
+      </div>
     </div>
   );
 }
