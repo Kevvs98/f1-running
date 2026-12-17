@@ -37,3 +37,20 @@ export function parseDurationToSec(input: string) {
   if (!Number.isFinite(minutes) || minutes <= 0) return null;
   return Math.round(minutes * 60);
 }
+
+/** "2026-12-17" → "jue 17 dic" (fecha local, sin desfase de zona horaria) */
+export function formatDateShort(dateISO: string) {
+  const [y, m, d] = dateISO.split("-").map(Number);
+  return new Date(y, m - 1, d)
+    .toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short" })
+    .replace(/\./g, "");
+}
+
+/** Los últimos n días en ISO local, del más antiguo a hoy. */
+export function lastNDaysISO(n: number, from = new Date()) {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(from);
+    d.setDate(from.getDate() - (n - 1 - i));
+    return todayISO(d);
+  });
+}

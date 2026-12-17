@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/src/lib/supabase/client";
+import Logo from "@/src/ui/Logo";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -26,17 +27,17 @@ export default function LoginPage() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0b0f19", color: "white", display: "grid", placeItems: "center", padding: 18 }}>
-      <form
-        onSubmit={onSubmit}
-        style={{ width: "100%", maxWidth: 380, display: "grid", gap: 12, padding: 20, borderRadius: 16, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.10)" }}
-      >
-        <div style={{ fontSize: 22, fontWeight: 900 }}>Apex Running</div>
-        <div style={{ opacity: 0.8, fontSize: 14 }}>Entra con tu correo. Te mandamos un link para iniciar sesión.</div>
+    <div className="pt-safe pb-safe flex min-h-dvh flex-col items-center justify-center px-5">
+      <form onSubmit={onSubmit} className="grid w-full max-w-sm gap-5">
+        <div className="flex flex-col items-center text-center">
+          <Logo className="h-16 w-16" />
+          <h1 className="mt-4 text-3xl font-black tracking-tight">Apex Running</h1>
+          <p className="mt-1 text-slate-400">Cada kilómetro suma a tu temporada.</p>
+        </div>
 
         {status === "sent" ? (
-          <div style={{ padding: 12, borderRadius: 12, background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.3)" }}>
-            Revisa tu correo ({email}) y abre el link.
+          <div className="rounded-2xl bg-emerald-500/15 p-4 text-center text-emerald-100 ring-1 ring-emerald-500/30">
+            Te mandamos un link a <b>{email}</b>. Ábrelo desde este dispositivo para entrar.
           </div>
         ) : (
           <>
@@ -44,22 +45,24 @@ export default function LoginPage() {
               type="email"
               required
               autoComplete="email"
+              inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="tu@correo.com"
-              style={{ padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(0,0,0,0.35)", color: "white", outline: "none" }}
+              className="w-full rounded-2xl bg-surface px-4 py-4 text-white ring-1 ring-line outline-none placeholder:text-slate-500 focus:ring-2 focus:ring-accent"
             />
             <button
               type="submit"
               disabled={status === "sending"}
-              style={{ padding: "10px 14px", borderRadius: 12, border: "1px solid rgba(245,158,11,0.30)", background: "rgba(245,158,11,0.18)", color: "white", fontWeight: 800, cursor: "pointer" }}
+              className="rounded-2xl bg-gradient-to-r from-accent to-accent-2 py-4 text-base font-black text-black shadow-lg shadow-accent/20 transition active:scale-[0.98] disabled:opacity-60"
             >
-              {status === "sending" ? "Enviando…" : "Enviar link"}
+              {status === "sending" ? "Enviando…" : "Entrar con mi correo"}
             </button>
+            <p className="text-center text-xs text-slate-500">Sin contraseñas: te llega un link para iniciar sesión.</p>
           </>
         )}
 
-        {status === "error" && <div style={{ color: "#fda4af", fontSize: 13 }}>{message}</div>}
+        {status === "error" && <div className="text-center text-sm text-rose-300">{message}</div>}
       </form>
     </div>
   );
