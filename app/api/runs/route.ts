@@ -1,55 +1,79 @@
 // app/api/runs/route.ts
 import { NextResponse } from "next/server";
-import { computeDP, computePaceSecPerKm, RunInput, RunRow } from "@/src/domain/run";
-import { uid } from "@/src/lib/id";
+import { computeDP, computePaceSecPerKm, Fatigue, RunInput, RunType } from "@/src/domain/run";
 import { deleteRun, insertRun, listRuns } from "@/src/data/runs.repo";
+import { createClient } from "@/src/lib/supabase/server";
+
+const RUN_TYPES: RunType[] = ["Easy", "Tempo", "Intervals", "Long", "Recovery", "RacePace", "Race"];
+
+function fail(error: string, status: number) {
+  return NextResponse.json({ ok: false, error }, { status });
+}
+
+async function authed() {
+  const db = await createClient();
+  const { data } = await db.auth.getClaims();
+  return data?.claims ? db : null;
+}
 
 export async function GET() {
-  const runs = await listRuns();
-  return NextResponse.json({ ok: true, data: runs });
+  const db = await authed();
+  if (!db) return fail("No autenticado", 401);
+  try {
+    return NextResponse.json({ ok: true, data: await listRuns(db) });
+  } catch (e) {
+    return fail((e as Error).message, 500);
+  }
 }
 
 export async function POST(req: Request) {
+  const db = await authed();
+  if (!db) return fail("No autenticado", 401);
+
   const body = (await req.json().catch(() => null)) as Partial<RunInput> | null;
-  if (!body) return NextResponse.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
+  if (!body) return fail("Invalid JSON", 400);
 
   const dateISO = String(body.dateISO ?? "");
-  const type = body.type as any;
+  const type = body.type as RunType;
   const distanceKm = Number(body.distanceKm);
   const durationSec = Number(body.durationSec);
-  const fatigue = Number(body.fatigue) as any;
-  const notes = body.notes ? String(body.notes) : null;
+  const fatigue = Number(body.fatigue) as Fatigue;
+  const notes = body.notes ? String(body.notes).slice(0, 500) : null;
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) return NextResponse.json({ ok: false, error: "Invalid dateISO" }, { status: 400 });
-  if (!Number.isFinite(distanceKm) || distanceKm <= 0) return NextResponse.json({ ok: false, error: "Invalid distanceKm" }, { status: 400 });
-  if (!Number.isFinite(durationSec) || durationSec <= 0) return NextResponse.json({ ok: false, error: "Invalid durationSec" }, { status: 400 });
-  if (![1,2,3,4,5].includes(fatigue)) return NextResponse.json({ ok: false, error: "Invalid fatigue" }, { status: 400 });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) return fail("Invalid dateISO", 400);
+  if (!RUN_TYPES.includes(type)) return fail("Invalid type", 400);
+  if (!Number.isFinite(distanceKm) || distanceKm <= 0) return fail("Invalid distanceKm", 400);
+  if (!Number.isFinite(durationSec) || durationSec <= 0) return fail("Invalid durationSec", 400);
+  if (![1, 2, 3, 4, 5].includes(fatigue)) return fail("Invalid fatigue", 400);
 
-  const paceSecPerKm = computePaceSecPerKm(distanceKm, durationSec);
-  const dp = computeDP(type, fatigue);
-
-  const run: RunRow = {
-    id: uid(),
-    createdAt: new Date().toISOString(),
-    dateISO,
-    type,
-    distanceKm,
-    durationSec,
-    fatigue,
-    notes,
-    paceSecPerKm,
-    dp,
-  };
-
-  const created = await insertRun(run);
-  return NextResponse.json({ ok: true, data: created });
+  try {
+    const created = await insertRun(db, {
+      dateISO,
+      type,
+      distanceKm,
+      durationSec,
+      fatigue,
+      notes,
+      paceSecPerKm: computePaceSecPerKm(distanceKm, durationSec),
+      dp: computeDP(type, fatigue),
+    });
+    return NextResponse.json({ ok: true, data: created });
+  } catch (e) {
+    return fail((e as Error).message, 500);
+  }
 }
 
 export async function DELETE(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const id = searchParams.get("id");
-  if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
+  const db = await authed();
+  if (!db) return fail("No autenticado", 401);
 
-  await deleteRun(id);
-  return NextResponse.json({ ok: true });
+  const id = new URL(req.url).searchParams.get("id");
+  if (!id) return fail("Missing id", 400);
+
+  try {
+    await deleteRun(db, id);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return fail((e as Error).message, 500);
+  }
 }

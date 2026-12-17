@@ -108,7 +108,14 @@ export default function Page() {
       <div style={{ maxWidth: 980, margin: "0 auto", display: "grid", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
           <div style={{ fontSize: 20, fontWeight: 900 }}>Apex Running</div>
-          {loading && <div style={{ opacity: 0.75, fontSize: 13 }}>Cargando…</div>}
+          <div style={{ display: "flex", gap: 12, alignItems: "baseline" }}>
+            {loading && <div style={{ opacity: 0.75, fontSize: 13 }}>Cargando…</div>}
+            <form action="/auth/signout" method="post">
+              <button type="submit" style={{ background: "none", border: "none", color: "white", opacity: 0.7, fontSize: 13, cursor: "pointer" }}>
+                Cerrar sesión
+              </button>
+            </form>
+          </div>
         </div>
 
         {error && (
