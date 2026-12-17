@@ -24,14 +24,33 @@ export function parseDurationToSec(input: string) {
   if (!t) return null;
 
   if (t.includes(":")) {
-    const [mStr, sStr] = t.split(":");
-    const m = Number(mStr);
-    const s = Number(sStr);
-    if (!Number.isFinite(m) || !Number.isFinite(s) || m < 0 || s < 0 || s >= 60) return null;
-    return Math.round(m * 60 + s);
+    // m:ss o h:mm:ss
+    const parts = t.split(":").map(Number);
+    if (parts.length > 3 || parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+    const [h, m, s] = parts.length === 3 ? parts : [0, parts[0], parts[1]];
+    if (s >= 60 || (parts.length === 3 && m >= 60)) return null;
+    const total = Math.round(h * 3600 + m * 60 + s);
+    return total > 0 ? total : null;
   }
 
   const minutes = Number(t);
   if (!Number.isFinite(minutes) || minutes <= 0) return null;
   return Math.round(minutes * 60);
+}
+
+/** "2026-12-17" → "jue 17 dic" (fecha local, sin desfase de zona horaria) */
+export function formatDateShort(dateISO: string) {
+  const [y, m, d] = dateISO.split("-").map(Number);
+  return new Date(y, m - 1, d)
+    .toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short" })
+    .replace(/\./g, "");
+}
+
+/** Los últimos n días en ISO local, del más antiguo a hoy. */
+export function lastNDaysISO(n: number, from = new Date()) {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(from);
+    d.setDate(from.getDate() - (n - 1 - i));
+    return todayISO(d);
+  });
 }
