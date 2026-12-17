@@ -1,6 +1,6 @@
 // app/api/runs/route.ts
 import { NextResponse } from "next/server";
-import { computeDP, computePaceSecPerKm, Fatigue, RunInput, RunType } from "@/src/domain/run";
+import { computeDP, computePaceSecPerKm, Fatigue, isPlausiblePace, RunInput, RunType } from "@/src/domain/run";
 import { deleteRun, insertRun, listRuns } from "@/src/data/runs.repo";
 import { createClient } from "@/src/lib/supabase/server";
 
@@ -46,6 +46,11 @@ export async function POST(req: Request) {
   if (!Number.isFinite(durationSec) || durationSec <= 0) return fail("Invalid durationSec", 400);
   if (![1, 2, 3, 4, 5].includes(fatigue)) return fail("Invalid fatigue", 400);
 
+  const paceSecPerKm = computePaceSecPerKm(distanceKm, durationSec);
+  if (!isPlausiblePace(paceSecPerKm)) {
+    return fail("Ritmo fuera de rango (entre 2:30 y 20:00 min/km). Revisa distancia y duración.", 400);
+  }
+
   try {
     const created = await insertRun(db, {
       dateISO,
@@ -54,8 +59,8 @@ export async function POST(req: Request) {
       durationSec,
       fatigue,
       notes,
-      paceSecPerKm: computePaceSecPerKm(distanceKm, durationSec),
-      dp: computeDP(type, fatigue),
+      paceSecPerKm,
+      dp: computeDP(type, durationSec),
     });
     return NextResponse.json({ ok: true, data: created });
   } catch (e) {

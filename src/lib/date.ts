@@ -24,11 +24,13 @@ export function parseDurationToSec(input: string) {
   if (!t) return null;
 
   if (t.includes(":")) {
-    const [mStr, sStr] = t.split(":");
-    const m = Number(mStr);
-    const s = Number(sStr);
-    if (!Number.isFinite(m) || !Number.isFinite(s) || m < 0 || s < 0 || s >= 60) return null;
-    return Math.round(m * 60 + s);
+    // m:ss o h:mm:ss
+    const parts = t.split(":").map(Number);
+    if (parts.length > 3 || parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+    const [h, m, s] = parts.length === 3 ? parts : [0, parts[0], parts[1]];
+    if (s >= 60 || (parts.length === 3 && m >= 60)) return null;
+    const total = Math.round(h * 3600 + m * 60 + s);
+    return total > 0 ? total : null;
   }
 
   const minutes = Number(t);

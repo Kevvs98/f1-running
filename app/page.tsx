@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { todayISO, parseDurationToSec } from "@/src/lib/date";
-import { RunRow, RunType, Fatigue } from "@/src/domain/run";
+import { RunRow, RunType, Fatigue, computePaceSecPerKm, isPlausiblePace } from "@/src/domain/run";
 import Dashboard from "@/src/ui/Dashboard";
 import RunForm from "@/src/ui/RunForm";
 import RunList from "@/src/ui/RunList";
@@ -67,7 +67,10 @@ export default function Page() {
     const dur = parseDurationToSec(durationInput);
 
     if (!Number.isFinite(dist) || dist <= 0) return setError("Distancia inválida");
-    if (!dur) return setError("Duración inválida (usa 30 o 28:15)");
+    if (!dur) return setError("Duración inválida (usa 30, 28:15 o 1:45:00)");
+    if (!isPlausiblePace(computePaceSecPerKm(dist, dur))) {
+      return setError("Ritmo fuera de rango (entre 2:30 y 20:00 min/km). Revisa distancia y duración.");
+    }
 
     const payload = {
       dateISO,

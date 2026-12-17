@@ -68,8 +68,8 @@ export default function RunForm(props: {
         </div>
 
         <div>
-          <div style={{ fontSize: 12, opacity: 0.85 }}>Duración (min o m:ss)</div>
-          <input value={durationInput} onChange={(e) => setDurationInput(e.target.value)} placeholder="30 o 28:15" style={field} />
+          <div style={{ fontSize: 12, opacity: 0.85 }}>Duración (min, m:ss o h:mm:ss)</div>
+          <input value={durationInput} onChange={(e) => setDurationInput(e.target.value)} placeholder="30, 28:15 o 1:45:00" style={field} />
         </div>
 
         <div>
