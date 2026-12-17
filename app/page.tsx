@@ -107,7 +107,7 @@ export default function Page() {
     <div style={{ minHeight: "100vh", background: "#0b0f19", color: "white", padding: 18 }}>
       <div style={{ maxWidth: 980, margin: "0 auto", display: "grid", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-          <div style={{ fontSize: 20, fontWeight: 900 }}>F1 Coach MVP (Clean)</div>
+          <div style={{ fontSize: 20, fontWeight: 900 }}>Apex Running</div>
           {loading && <div style={{ opacity: 0.75, fontSize: 13 }}>Cargando…</div>}
         </div>
 
